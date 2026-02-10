@@ -1,5 +1,6 @@
+import type { DateDetails } from './types';
 
-export const dateDetails = {
+export const dateDetails: DateDetails = {
   partnerName: "Sarah",
   restaurants: [
     { name: "Bella Notte", cuisine: "Italian", emoji: "🍝" },

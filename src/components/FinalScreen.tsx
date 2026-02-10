@@ -1,14 +1,17 @@
-
 import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { dateDetails } from '@/data/dateDetails';
 import { Calendar as CalendarIcon, MapPin, Clock, Music, RefreshCw } from 'lucide-react';
+import type { DateDetails } from '@/data/types';
 
-export const FinalScreen = () => {
+interface FinalScreenProps {
+  data: DateDetails;
+}
+
+export const FinalScreen = ({ data }: FinalScreenProps) => {
   const handleAddToCalendar = () => {
     // Simple ICS generation
-    const { date, time } = dateDetails.dateTime;
+    const { date, time } = data.dateTime;
     const startTime = new Date(`${date} ${time}`).toISOString().replace(/-|:|\.\d\d\d/g, "");
     // End time 3 hours later roughly
     const endDate = new Date(new Date(`${date} ${time}`).getTime() + 3 * 60 * 60 * 1000)
@@ -20,9 +23,9 @@ VERSION:2.0
 BEGIN:VEVENT
 DTSTART:${startTime}
 DTEND:${endDate}
-SUMMARY:Valentine's Date with ${dateDetails.partnerName}
-DESCRIPTION:${dateDetails.activities.map(a => a.text).join('\\n')}
-LOCATION:${dateDetails.restaurants[dateDetails.chosenRestaurant].name}
+SUMMARY:Valentine's Day with ${data.partnerName}
+DESCRIPTION:${data.activities.map(a => a.text).join('\\n')}
+LOCATION:${data.restaurants[data.chosenRestaurant].name}
 END:VEVENT
 END:VCALENDAR`;
 
@@ -85,8 +88,8 @@ END:VCALENDAR`;
               <div>
                 <h3 className="font-semibold text-text-dark">Where</h3>
                 <p className="text-lg text-text-light">
-                  {dateDetails.restaurants[dateDetails.chosenRestaurant].name}
-                  <span className="ml-2 text-xl">{dateDetails.restaurants[dateDetails.chosenRestaurant].emoji}</span>
+                  {data.restaurants[data.chosenRestaurant].name}
+                  <span className="ml-2 text-xl">{data.restaurants[data.chosenRestaurant].emoji}</span>
                 </p>
               </div>
             </div>
@@ -97,7 +100,7 @@ END:VCALENDAR`;
               </div>
               <div>
                 <h3 className="font-semibold text-text-dark">When</h3>
-                <p className="text-lg text-text-light">{dateDetails.dateTime.date} at {dateDetails.dateTime.time}</p>
+                <p className="text-lg text-text-light">{data.dateTime.date} at {data.dateTime.time}</p>
               </div>
             </div>
 
@@ -107,10 +110,10 @@ END:VCALENDAR`;
               </div>
               <div>
                 <h3 className="font-semibold text-text-dark">Vibe</h3>
-                <p className="text-lg text-text-light">{dateDetails.music.vibe}</p>
-                {dateDetails.music.spotifyLink && (
+                <p className="text-lg text-text-light">{data.music.vibe}</p>
+                {data.music.spotifyLink && (
                   <a 
-                    href={dateDetails.music.spotifyLink} 
+                    href={data.music.spotifyLink} 
                     target="_blank" 
                     rel="noopener noreferrer"
                     className="text-deep-rose text-sm underline mt-1 block hover:text-deep-rose/80"
@@ -124,7 +127,7 @@ END:VCALENDAR`;
             <div className="pt-6 border-t border-rose/20">
               <h3 className="font-serif text-xl text-deep-rose mb-4 text-center">Our Plan</h3>
               <div className="space-y-3">
-                {dateDetails.activities.map((activity, i) => (
+                {data.activities.map((activity, i) => (
                   <div key={i} className="flex items-center gap-3 text-text-light">
                     <span className="text-xl">{activity.icon}</span>
                     <span>{activity.text}</span>
