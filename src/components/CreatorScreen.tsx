@@ -3,9 +3,10 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent } from '@/components/ui/card';
-import { Plus, Trash2, Heart, Sparkles } from 'lucide-react';
+import { Plus, Trash2, Heart, Sparkles, ImagePlus, ArrowLeft, ArrowRight } from 'lucide-react';
 import type { DateDetails, Restaurant } from '@/data/types';
+
+const bgImg = '/images/bgimg.png';
 
 interface CreatorScreenProps {
   onGenerate: (data: DateDetails) => void | Promise<void>;
@@ -14,8 +15,21 @@ interface CreatorScreenProps {
 const EMOJI_OPTIONS = ['🍝', '🥐', '🍱', '🍣', '🥩', '🍕', '🌮', '🍜', '🥗', '🍷', '🍰', '🦞'];
 const ACTIVITY_EMOJI_OPTIONS = ['🍽️', '🌅', '🍨', '🎬', '🎶', '🌹', '💃', '🚶', '🎭', '☕', '🌙', '🎳', '🛶', '🎡'];
 
+const TOTAL_STEPS = 5;
+const STEP_LABELS = ['Welcome', 'Who & Email', 'Dining', 'The Plan', 'Vibe & Photo'];
+
+const stepVariants = {
+  initial: { opacity: 0, y: 40 },
+  animate: { opacity: 1, y: 0, transition: { duration: 0.5, ease: 'easeOut' } },
+  exit: { opacity: 0, y: -30, transition: { duration: 0.3, ease: 'easeIn' } },
+};
+
 export const CreatorScreen = ({ onGenerate }: CreatorScreenProps) => {
+  const [currentStep, setCurrentStep] = useState(0);
   const [partnerName, setPartnerName] = useState('');
+  const [creatorEmail, setCreatorEmail] = useState('');
+  const [coupleImage, setCoupleImage] = useState<string | undefined>(undefined);
+  const [imagePreview, setImagePreview] = useState<string | undefined>(undefined);
   const [restaurants, setRestaurants] = useState<Restaurant[]>([
     { name: '', cuisine: '', emoji: '🍝' },
     { name: '', cuisine: '', emoji: '🥐' },
@@ -33,74 +47,89 @@ export const CreatorScreen = ({ onGenerate }: CreatorScreenProps) => {
   const [spotifyLink, setSpotifyLink] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  const validate = (): boolean => {
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.size > 2 * 1024 * 1024) {
+      setErrors(prev => ({ ...prev, coupleImage: 'Image must be under 2MB' }));
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const result = reader.result as string;
+      setCoupleImage(result);
+      setImagePreview(result);
+      setErrors(prev => {
+        const { coupleImage: _, ...rest } = prev;
+        return rest;
+      });
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const removeImage = () => {
+    setCoupleImage(undefined);
+    setImagePreview(undefined);
+  };
+
+  const validateStep = (step: number): boolean => {
     const newErrors: Record<string, string> = {};
 
-    if (!partnerName.trim()) newErrors.partnerName = 'Partner name is required';
+    if (step === 1) {
+      if (!partnerName.trim()) newErrors.partnerName = "Partner name is required";
+      if (!creatorEmail.trim()) newErrors.creatorEmail = "Email is required";
+      else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(creatorEmail.trim()))
+        newErrors.creatorEmail = "Please enter a valid email";
+    }
 
-    const validRestaurants = restaurants.filter(r => r.name.trim());
-    if (validRestaurants.length < 2) newErrors.restaurants = 'At least 2 restaurants are required';
+    if (step === 2) {
+      const validRestaurants = restaurants.filter(r => r.name.trim());
+      if (validRestaurants.length < 2) newErrors.restaurants = "At least 2 restaurants are required";
+      restaurants.forEach((r, i) => {
+        if (r.name.trim() && !r.cuisine.trim()) {
+          newErrors[`restaurant_cuisine_${i}`] = "Cuisine type is required";
+        }
+      });
+    }
 
-    restaurants.forEach((r, i) => {
-      if (r.name.trim() && !r.cuisine.trim()) {
-        newErrors[`restaurant_cuisine_${i}`] = 'Cuisine type is required';
-      }
-    });
+    if (step === 3) {
+      if (!date) newErrors.date = "Date is required";
+      if (!time) newErrors.time = "Time is required";
+      const validActivities = activities.filter(a => a.text.trim());
+      if (validActivities.length < 1) newErrors.activities = "At least 1 activity is required";
+    }
 
-    if (!date) newErrors.date = 'Date is required';
-    if (!time) newErrors.time = 'Time is required';
-
-    const validActivities = activities.filter(a => a.text.trim());
-    if (validActivities.length < 1) newErrors.activities = 'At least 1 activity is required';
-
-    if (!musicVibe.trim()) newErrors.music = 'Music vibe is required';
+    if (step === 4) {
+      if (!musicVibe.trim()) newErrors.music = "Music vibe is required";
+    }
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    console.log("Form submitting...", { partnerName, restaurants, date, time, activities, musicVibe });
-
-    // Specific validation alerts
-    if (!partnerName.trim()) {
-      alert("Please enter your partner's name 💕");
+  const handleNext = () => {
+    if (currentStep === 0) {
+      setCurrentStep(1);
       return;
     }
-
-    const validRestaurants = restaurants.filter(r => r.name.trim());
-    if (validRestaurants.length < 2) {
-      alert("Please add at least 2 restaurants to choose from 🍽️");
-      return;
+    if (validateStep(currentStep)) {
+      setCurrentStep(prev => Math.min(prev + 1, TOTAL_STEPS - 1));
     }
+  };
 
-    for (const r of restaurants) {
-      if (r.name.trim() && (!r.name.trim() || !r.cuisine.trim())) {
-        alert("Please fill in the Name and Cuisine for all restaurants 🍝");
-        return;
-      }
-    }
+  const handleBack = () => {
+    setErrors({});
+    setCurrentStep(prev => Math.max(prev - 1, 0));
+  };
 
-    if (!date || !time) {
-      alert("Please select a date and time 📅");
-      return;
-    }
-
-    const validActivitiesCheck = activities.filter(a => a.text.trim());
-    if (validActivitiesCheck.length < 1) {
-      alert("Please add at least one activity ✨");
-      return;
-    }
-
-    if (!validate()) {
-      return;
-    }
+  const handleSubmit = () => {
+    if (!validateStep(4)) return;
 
     const filteredRestaurants = restaurants.filter(r => r.name.trim());
     const filteredActivities = activities.filter(a => a.text.trim());
 
-    // Ensure chosenRestaurant index is valid after filtering
     const chosenName = restaurants[chosenRestaurant]?.name;
     const newChosenIndex = filteredRestaurants.findIndex(r => r.name === chosenName);
 
@@ -118,6 +147,8 @@ export const CreatorScreen = ({ onGenerate }: CreatorScreenProps) => {
 
     const data: DateDetails = {
       partnerName: partnerName.trim(),
+      creatorEmail: creatorEmail.trim(),
+      ...(coupleImage ? { coupleImage } : {}),
       restaurants: filteredRestaurants,
       chosenRestaurant: newChosenIndex >= 0 ? newChosenIndex : 0,
       dateTime: { date: formattedDate, time: formattedTime },
@@ -167,301 +198,484 @@ export const CreatorScreen = ({ onGenerate }: CreatorScreenProps) => {
     setActivities(updated);
   };
 
-  return (
-    <div className="min-h-screen bg-warm-white py-8 px-4 relative overflow-hidden">
-      {/* Background decorations */}
-      <div className="absolute inset-0 pointer-events-none opacity-10">
-        <motion.div
-          animate={{ y: [0, -15, 0] }}
-          transition={{ repeat: Infinity, duration: 4 }}
-          className="absolute top-[10%] left-[8%] text-4xl"
-        >💕</motion.div>
-        <motion.div
-          animate={{ y: [0, -20, 0] }}
-          transition={{ repeat: Infinity, duration: 5, delay: 1 }}
-          className="absolute top-[30%] right-[10%] text-3xl"
-        >💖</motion.div>
-        <motion.div
-          animate={{ y: [0, -10, 0] }}
-          transition={{ repeat: Infinity, duration: 3.5, delay: 0.5 }}
-          className="absolute bottom-[20%] left-[15%] text-5xl"
-        >❤️</motion.div>
-        <motion.div
-          animate={{ y: [0, -18, 0] }}
-          transition={{ repeat: Infinity, duration: 4.5, delay: 2 }}
-          className="absolute top-[60%] right-[20%] text-3xl"
-        >💗</motion.div>
+  /* ───────── Shared input styles ───────── */
+  const inputClass =
+    'bg-white/10 border border-white/30 text-white placeholder:text-white/50 focus:border-white/60 focus:ring-white/20 backdrop-blur-sm';
+  const selectClass =
+    'bg-white/10 border border-white/30 text-white backdrop-blur-sm rounded-md cursor-pointer';
+  const labelClass = 'text-white/90 text-sm font-medium mb-1 block';
+  const errorClass = 'text-rose text-sm mt-1';
+
+  /* ───────── Step Renderers ───────── */
+
+  const renderIntro = () => (
+    <motion.div
+      key="step-intro"
+      variants={stepVariants}
+      initial="initial"
+      animate="animate"
+      exit="exit"
+      className="flex flex-col items-center justify-center text-center py-16 px-4"
+    >
+      <motion.div
+        initial={{ scale: 0 }}
+        animate={{ scale: 1 }}
+        transition={{ type: 'spring', stiffness: 180, delay: 0.2 }}
+      >
+        <Heart className="w-16 h-16 text-white mx-auto mb-6 fill-white/80 drop-shadow-lg" />
+      </motion.div>
+      <h1 className="text-4xl md:text-6xl font-serif text-white mb-4 drop-shadow-lg leading-tight">
+        Create Your<br />Valentine
+      </h1>
+      <p className="text-white/80 text-lg md:text-xl max-w-md mb-10 leading-relaxed">
+        Design a dreamy Valentine's invitation in just a few steps
+      </p>
+      <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
+        <button
+          onClick={handleNext}
+          className="px-10 py-4 bg-gradient-to-r from-pink-400 to-rose-300 text-white text-lg font-serif rounded-full shadow-[0_0_30px_rgba(255,182,193,0.5)] hover:shadow-[0_0_40px_rgba(255,182,193,0.7)] transition-shadow duration-300"
+        >
+          <Sparkles className="w-5 h-5 inline mr-2" />
+          Start
+        </button>
+      </motion.div>
+    </motion.div>
+  );
+
+  const renderWhoEmail = () => (
+    <motion.div
+      key="step-who"
+      variants={stepVariants}
+      initial="initial"
+      animate="animate"
+      exit="exit"
+      className="space-y-8"
+    >
+      <div className="text-center">
+        <h2 className="text-3xl md:text-5xl font-serif text-white drop-shadow-lg mb-2">
+          WHO IS THIS FOR?
+        </h2>
+        <p className="text-white/70 text-base">Tell us about you & your Valentine</p>
       </div>
 
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6 }}
-        className="max-w-2xl mx-auto relative z-10"
-      >
-        {/* Header */}
-        <div className="text-center mb-8">
-          <motion.div
-            initial={{ scale: 0 }}
-            animate={{ scale: 1 }}
-            transition={{ type: 'spring', stiffness: 200, delay: 0.2 }}
-          >
-            <Heart className="w-12 h-12 text-deep-rose mx-auto mb-3 fill-deep-rose" />
-          </motion.div>
-          <h1 className="text-3xl md:text-5xl font-serif text-deep-rose mb-2">
-            Create Your Valentine
-          </h1>
-          <p className="text-text-light text-lg">
-            Fill in the details for your perfect Valentine's invitation
-          </p>
+      <div className="space-y-5">
+        <div>
+          <Label htmlFor="partnerName" className={labelClass}>
+            💝 Partner's Name
+          </Label>
+          <Input
+            id="partnerName"
+            placeholder="Enter your Valentine's name..."
+            value={partnerName}
+            onChange={(e) => setPartnerName(e.target.value)}
+            className={`text-lg ${inputClass}`}
+          />
+          {errors.partnerName && <p className={errorClass}>{errors.partnerName}</p>}
         </div>
+        <div>
+          <Label htmlFor="creatorEmail" className={labelClass}>
+            📧 Your Email
+          </Label>
+          <Input
+            id="creatorEmail"
+            type="email"
+            placeholder="you@example.com"
+            value={creatorEmail}
+            onChange={(e) => setCreatorEmail(e.target.value)}
+            className={`text-lg ${inputClass}`}
+          />
+          {errors.creatorEmail && <p className={errorClass}>{errors.creatorEmail}</p>}
+        </div>
+      </div>
+    </motion.div>
+  );
 
-        <form onSubmit={handleSubmit} className="space-y-6">
-          {/* Partner Name */}
-          <Card className="border-rose/40 shadow-sm bg-white/70 backdrop-blur-sm">
-            <CardContent className="p-6">
-              <Label htmlFor="partnerName" className="text-lg font-serif text-deep-rose mb-2 block">
-                💝 Who is this for?
-              </Label>
+  const renderDining = () => (
+    <motion.div
+      key="step-dining"
+      variants={stepVariants}
+      initial="initial"
+      animate="animate"
+      exit="exit"
+      className="space-y-8"
+    >
+      <div className="text-center">
+        <h2 className="text-3xl md:text-5xl font-serif text-white drop-shadow-lg mb-2">
+          THE RESTAURANT
+        </h2>
+        <p className="text-white/70 text-base">Add 2-5 options & pick the winner</p>
+      </div>
+
+      <div className="space-y-4">
+        <AnimatePresence>
+          {restaurants.map((restaurant, index) => (
+            <motion.div
+              key={index}
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              className="flex flex-col sm:flex-row gap-2 items-start"
+            >
+              <select
+                value={restaurant.emoji}
+                onChange={(e) => updateRestaurant(index, 'emoji', e.target.value)}
+                className={`w-16 h-10 text-center text-xl ${selectClass}`}
+              >
+                {EMOJI_OPTIONS.map((em) => (
+                  <option key={em} value={em}>{em}</option>
+                ))}
+              </select>
               <Input
-                id="partnerName"
-                placeholder="Enter your Valentine's name..."
-                value={partnerName}
-                onChange={(e) => setPartnerName(e.target.value)}
-                className="text-lg border-rose/30 focus:border-deep-rose focus:ring-deep-rose/20 bg-white"
+                placeholder="Restaurant name"
+                value={restaurant.name}
+                onChange={(e) => updateRestaurant(index, 'name', e.target.value)}
+                className={`flex-1 ${inputClass}`}
               />
-              {errors.partnerName && (
-                <p className="text-red-500 text-sm mt-1">{errors.partnerName}</p>
-              )}
-            </CardContent>
-          </Card>
+              <Input
+                placeholder="Cuisine (e.g. Italian)"
+                value={restaurant.cuisine}
+                onChange={(e) => updateRestaurant(index, 'cuisine', e.target.value)}
+                className={`flex-1 ${inputClass}`}
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => removeRestaurant(index)}
+                className="text-white/50 hover:text-rose shrink-0"
+                disabled={restaurants.length <= 2}
+              >
+                <Trash2 className="w-4 h-4" />
+              </Button>
+            </motion.div>
+          ))}
+        </AnimatePresence>
 
-          {/* Restaurants */}
-          <Card className="border-rose/40 shadow-sm bg-white/70 backdrop-blur-sm">
-            <CardContent className="p-6">
-              <Label className="text-lg font-serif text-deep-rose mb-4 block">
-                🍽️ Restaurant Options
-              </Label>
-              <p className="text-text-light text-sm mb-4">
-                Add 2-5 restaurant options. You'll pick the winner below.
-              </p>
+        {restaurants.length < 5 && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={addRestaurant}
+            className="border-white/30 text-white hover:bg-white/10"
+          >
+            <Plus className="w-4 h-4 mr-1" /> Add Restaurant
+          </Button>
+        )}
+      </div>
 
-              <div className="space-y-4">
-                <AnimatePresence>
-                  {restaurants.map((restaurant, index) => (
-                    <motion.div
-                      key={index}
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: 'auto' }}
-                      exit={{ opacity: 0, height: 0 }}
-                      className="flex flex-col sm:flex-row gap-2 items-start"
-                    >
-                      {/* Emoji picker */}
-                      <select
-                        value={restaurant.emoji}
-                        onChange={(e) => updateRestaurant(index, 'emoji', e.target.value)}
-                        className="w-16 h-10 text-center text-xl bg-white border border-rose/30 rounded-md cursor-pointer"
-                      >
-                        {EMOJI_OPTIONS.map((em) => (
-                          <option key={em} value={em}>{em}</option>
-                        ))}
-                      </select>
-                      <Input
-                        placeholder="Restaurant name"
-                        value={restaurant.name}
-                        onChange={(e) => updateRestaurant(index, 'name', e.target.value)}
-                        className="flex-1 border-rose/30 focus:border-deep-rose bg-white"
-                      />
-                      <Input
-                        placeholder="Cuisine (e.g. Italian)"
-                        value={restaurant.cuisine}
-                        onChange={(e) => updateRestaurant(index, 'cuisine', e.target.value)}
-                        className="flex-1 border-rose/30 focus:border-deep-rose bg-white"
-                      />
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => removeRestaurant(index)}
-                        className="text-text-light hover:text-red-500 shrink-0"
-                        disabled={restaurants.length <= 2}
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
-                    </motion.div>
-                  ))}
-                </AnimatePresence>
+      {errors.restaurants && <p className={errorClass}>{errors.restaurants}</p>}
 
-                {restaurants.length < 5 && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={addRestaurant}
-                    className="border-rose/40 text-deep-rose hover:bg-rose/20"
-                  >
-                    <Plus className="w-4 h-4 mr-1" /> Add Restaurant
-                  </Button>
-                )}
-              </div>
+      <div className="pt-4 border-t border-white/20">
+        <Label className={labelClass}>🏆 Pick the winner:</Label>
+        <select
+          value={chosenRestaurant}
+          onChange={(e) => setChosenRestaurant(Number(e.target.value))}
+          className={`w-full h-10 px-3 ${selectClass}`}
+        >
+          {restaurants.map((r, i) => (
+            <option key={i} value={i}>
+              {r.emoji} {r.name || `Restaurant ${i + 1}`}
+            </option>
+          ))}
+        </select>
+      </div>
+    </motion.div>
+  );
 
-              {errors.restaurants && (
-                <p className="text-red-500 text-sm mt-2">{errors.restaurants}</p>
-              )}
+  const renderPlan = () => (
+    <motion.div
+      key="step-plan"
+      variants={stepVariants}
+      initial="initial"
+      animate="animate"
+      exit="exit"
+      className="space-y-8"
+    >
+      <div className="text-center">
+        <h2 className="text-3xl md:text-5xl font-serif text-white drop-shadow-lg mb-2">
+          THE PLAN
+        </h2>
+        <p className="text-white/70 text-base">When is it & what will you do?</p>
+      </div>
 
-              {/* Choose winner */}
-              <div className="mt-4 pt-4 border-t border-rose/20">
-                <Label className="text-sm font-medium text-text-dark mb-2 block">
-                  🏆 Pick the winner:
-                </Label>
+      {/* Date & Time */}
+      <div>
+        <Label className={labelClass}>📅 Date & Time</Label>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <Input
+              id="date"
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className={inputClass}
+            />
+            {errors.date && <p className={errorClass}>{errors.date}</p>}
+          </div>
+          <div>
+            <Input
+              id="time"
+              type="time"
+              value={time}
+              onChange={(e) => setTime(e.target.value)}
+              className={inputClass}
+            />
+            {errors.time && <p className={errorClass}>{errors.time}</p>}
+          </div>
+        </div>
+      </div>
+
+      {/* Activities */}
+      <div>
+        <Label className={labelClass}>✨ Activities (1-6)</Label>
+        <div className="space-y-3 mt-2">
+          <AnimatePresence>
+            {activities.map((activity, index) => (
+              <motion.div
+                key={index}
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                className="flex gap-2 items-center"
+              >
                 <select
-                  value={chosenRestaurant}
-                  onChange={(e) => setChosenRestaurant(Number(e.target.value))}
-                  className="w-full h-10 px-3 bg-white border border-rose/30 rounded-md text-text-dark"
+                  value={activity.icon}
+                  onChange={(e) => updateActivity(index, 'icon', e.target.value)}
+                  className={`w-16 h-10 text-center text-xl ${selectClass}`}
                 >
-                  {restaurants.map((r, i) => (
-                    <option key={i} value={i}>
-                      {r.emoji} {r.name || `Restaurant ${i + 1}`}
-                    </option>
+                  {ACTIVITY_EMOJI_OPTIONS.map((em) => (
+                    <option key={em} value={em}>{em}</option>
                   ))}
                 </select>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Date & Time */}
-          <Card className="border-rose/40 shadow-sm bg-white/70 backdrop-blur-sm">
-            <CardContent className="p-6">
-              <Label className="text-lg font-serif text-deep-rose mb-4 block">
-                📅 Date & Time
-              </Label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <Label htmlFor="date" className="text-sm text-text-dark mb-1 block">Date</Label>
-                  <Input
-                    id="date"
-                    type="date"
-                    value={date}
-                    onChange={(e) => setDate(e.target.value)}
-                    className="border-rose/30 focus:border-deep-rose bg-white"
-                  />
-                  {errors.date && <p className="text-red-500 text-sm mt-1">{errors.date}</p>}
-                </div>
-                <div>
-                  <Label htmlFor="time" className="text-sm text-text-dark mb-1 block">Time</Label>
-                  <Input
-                    id="time"
-                    type="time"
-                    value={time}
-                    onChange={(e) => setTime(e.target.value)}
-                    className="border-rose/30 focus:border-deep-rose bg-white"
-                  />
-                  {errors.time && <p className="text-red-500 text-sm mt-1">{errors.time}</p>}
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Activities */}
-          <Card className="border-rose/40 shadow-sm bg-white/70 backdrop-blur-sm">
-            <CardContent className="p-6">
-              <Label className="text-lg font-serif text-deep-rose mb-4 block">
-                ✨ Activities
-              </Label>
-              <p className="text-text-light text-sm mb-4">Add 1-6 activities for your date.</p>
-
-              <div className="space-y-3">
-                <AnimatePresence>
-                  {activities.map((activity, index) => (
-                    <motion.div
-                      key={index}
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: 'auto' }}
-                      exit={{ opacity: 0, height: 0 }}
-                      className="flex gap-2 items-center"
-                    >
-                      <select
-                        value={activity.icon}
-                        onChange={(e) => updateActivity(index, 'icon', e.target.value)}
-                        className="w-16 h-10 text-center text-xl bg-white border border-rose/30 rounded-md cursor-pointer"
-                      >
-                        {ACTIVITY_EMOJI_OPTIONS.map((em) => (
-                          <option key={em} value={em}>{em}</option>
-                        ))}
-                      </select>
-                      <Input
-                        placeholder="Activity description..."
-                        value={activity.text}
-                        onChange={(e) => updateActivity(index, 'text', e.target.value)}
-                        className="flex-1 border-rose/30 focus:border-deep-rose bg-white"
-                      />
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => removeActivity(index)}
-                        className="text-text-light hover:text-red-500 shrink-0"
-                        disabled={activities.length <= 1}
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
-                    </motion.div>
-                  ))}
-                </AnimatePresence>
-
-                {activities.length < 6 && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={addActivity}
-                    className="border-rose/40 text-deep-rose hover:bg-rose/20"
-                  >
-                    <Plus className="w-4 h-4 mr-1" /> Add Activity
-                  </Button>
-                )}
-              </div>
-
-              {errors.activities && (
-                <p className="text-red-500 text-sm mt-2">{errors.activities}</p>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Music */}
-          <Card className="border-rose/40 shadow-sm bg-white/70 backdrop-blur-sm">
-            <CardContent className="p-6">
-              <Label className="text-lg font-serif text-deep-rose mb-4 block">
-                🎵 Music Vibe
-              </Label>
-              <div className="space-y-3">
                 <Input
-                  placeholder="e.g. Romantic Jazz Classics"
-                  value={musicVibe}
-                  onChange={(e) => setMusicVibe(e.target.value)}
-                  className="border-rose/30 focus:border-deep-rose bg-white"
+                  placeholder="Activity description..."
+                  value={activity.text}
+                  onChange={(e) => updateActivity(index, 'text', e.target.value)}
+                  className={`flex-1 ${inputClass}`}
                 />
-                {errors.music && <p className="text-red-500 text-sm mt-1">{errors.music}</p>}
-                <Input
-                  placeholder="Spotify playlist link (optional)"
-                  value={spotifyLink}
-                  onChange={(e) => setSpotifyLink(e.target.value)}
-                  className="border-rose/30 focus:border-deep-rose bg-white"
-                />
-              </div>
-            </CardContent>
-          </Card>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => removeActivity(index)}
+                  className="text-white/50 hover:text-rose shrink-0"
+                  disabled={activities.length <= 1}
+                >
+                  <Trash2 className="w-4 h-4" />
+                </Button>
+              </motion.div>
+            ))}
+          </AnimatePresence>
 
-          {/* Submit */}
-          <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
+          {activities.length < 6 && (
             <Button
-              type="submit"
-              className="w-full bg-deep-rose hover:bg-deep-rose/90 text-white py-7 text-xl rounded-2xl shadow-lg font-serif"
+              type="button"
+              variant="outline"
+              onClick={addActivity}
+              className="border-white/30 text-white hover:bg-white/10"
             >
-              <Sparkles className="w-5 h-5 mr-2" />
-              Generate Invitation
+              <Plus className="w-4 h-4 mr-1" /> Add Activity
             </Button>
-          </motion.div>
-        </form>
-      </motion.div>
+          )}
+        </div>
+        {errors.activities && <p className={errorClass}>{errors.activities}</p>}
+      </div>
+    </motion.div>
+  );
+
+  const renderVibePhoto = () => (
+    <motion.div
+      key="step-vibe"
+      variants={stepVariants}
+      initial="initial"
+      animate="animate"
+      exit="exit"
+      className="space-y-8"
+    >
+      <div className="text-center">
+        <h2 className="text-3xl md:text-5xl font-serif text-white drop-shadow-lg mb-2">
+          THE VIBE
+        </h2>
+        <p className="text-white/70 text-base">Set the mood & add a special touch</p>
+      </div>
+
+      {/* Music */}
+      <div className="space-y-3">
+        <Label className={labelClass}>🎵 Music Vibe</Label>
+        <Input
+          placeholder="e.g. Romantic Jazz Classics"
+          value={musicVibe}
+          onChange={(e) => setMusicVibe(e.target.value)}
+          className={inputClass}
+        />
+        {errors.music && <p className={errorClass}>{errors.music}</p>}
+        <Input
+          placeholder="Spotify playlist link (optional)"
+          value={spotifyLink}
+          onChange={(e) => setSpotifyLink(e.target.value)}
+          className={inputClass}
+        />
+      </div>
+
+      {/* Photo Stamp */}
+      <div>
+        <Label className={labelClass}>📸 Photo Stamp (optional)</Label>
+        <p className="text-white/50 text-sm mb-3">
+          Upload a cute photo — it'll appear as a stamp on the invitation!
+        </p>
+
+        {imagePreview ? (
+          <div className="flex flex-col items-center gap-3">
+            <div className="relative">
+              <img
+                src={imagePreview}
+                alt="Couple preview"
+                className="w-28 h-28 object-cover rounded-sm border-4 border-white/40 shadow-md rotate-3"
+              />
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={removeImage}
+              className="text-white/60 hover:text-rose text-sm"
+            >
+              <Trash2 className="w-4 h-4 mr-1" /> Remove Photo
+            </Button>
+          </div>
+        ) : (
+          <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-white/30 rounded-xl cursor-pointer hover:bg-white/5 transition-colors">
+            <ImagePlus className="w-8 h-8 text-white/40 mb-2" />
+            <span className="text-white/60 text-sm">Click to upload an image</span>
+            <span className="text-white/40 text-xs mt-1">(Max 2MB)</span>
+            <input
+              type="file"
+              accept="image/*"
+              onChange={handleImageUpload}
+              className="hidden"
+            />
+          </label>
+        )}
+
+        {errors.coupleImage && <p className={errorClass}>{errors.coupleImage}</p>}
+      </div>
+    </motion.div>
+  );
+
+  const steps = [renderIntro, renderWhoEmail, renderDining, renderPlan, renderVibePhoto];
+
+  return (
+    <div
+      className="fixed inset-0 overflow-y-auto"
+      style={{
+        backgroundImage: `url(${bgImg})`,
+        backgroundSize: '120% 120%',
+        backgroundPosition: 'center',
+      }}
+    >
+      {/* Animated pan effect layer */}
+      <div
+        className="fixed inset-0 animate-pan-slow"
+        style={{
+          backgroundImage: `url(${bgImg})`,
+          backgroundSize: '150% 150%',
+          opacity: 0.4,
+        }}
+      />
+
+      {/* Gradient overlay for text readability */}
+      <div className="fixed inset-0 bg-gradient-to-b from-[#8B5E83]/60 via-[#C4799C]/40 to-[#E8A0BF]/50" />
+
+      {/* Content */}
+      <div className="relative z-10 min-h-full flex flex-col items-center justify-center px-4 py-8">
+        <div className="w-full max-w-4xl">
+          <AnimatePresence mode="wait">
+            {steps[currentStep]()}
+          </AnimatePresence>
+
+          {/* Navigation buttons (visible on steps 1-4) */}
+          {currentStep > 0 && (
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.3 }}
+              className="flex items-center justify-between mt-10"
+            >
+              <button
+                onClick={handleBack}
+                className="flex items-center gap-2 px-6 py-3 rounded-full bg-white/10 border border-white/20 text-white/80 hover:bg-white/20 hover:text-white transition-all backdrop-blur-sm"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                Back
+              </button>
+
+              {currentStep < TOTAL_STEPS - 1 ? (
+                <button
+                  onClick={handleNext}
+                  className="flex items-center gap-2 px-8 py-3 rounded-full bg-gradient-to-r from-pink-400 to-rose-300 text-white font-medium shadow-[0_0_20px_rgba(255,182,193,0.4)] hover:shadow-[0_0_30px_rgba(255,182,193,0.6)] transition-shadow"
+                >
+                  Next
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              ) : (
+                <motion.button
+                  whileHover={{ scale: 1.03 }}
+                  whileTap={{ scale: 0.97 }}
+                  onClick={handleSubmit}
+                  className="flex items-center gap-2 px-8 py-3 rounded-full bg-gradient-to-r from-pink-400 via-rose-300 to-pink-400 text-white font-serif text-lg shadow-[0_0_30px_rgba(255,182,193,0.5)] hover:shadow-[0_0_40px_rgba(255,182,193,0.7)] transition-shadow"
+                >
+                  <Sparkles className="w-5 h-5" />
+                  Generate Invitation
+                </motion.button>
+              )}
+            </motion.div>
+          )}
+
+          {/* Progress indicator (visible on steps 1-4) */}
+          {currentStep > 0 && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.4 }}
+              className="flex items-center justify-center gap-3 mt-8"
+            >
+              {STEP_LABELS.slice(1).map((label, i) => {
+                const stepIndex = i + 1;
+                const isActive = stepIndex === currentStep;
+                const isCompleted = stepIndex < currentStep;
+                return (
+                  <div key={label} className="flex items-center gap-3">
+                    <div className="flex flex-col items-center">
+                      <div
+                        className={`w-3 h-3 rounded-full transition-all duration-300 ${
+                          isActive
+                            ? 'bg-white scale-125 shadow-[0_0_10px_rgba(255,255,255,0.6)]'
+                            : isCompleted
+                            ? 'bg-white/70'
+                            : 'bg-white/25'
+                        }`}
+                      />
+                      <span
+                        className={`text-[10px] mt-1.5 transition-all duration-300 ${
+                          isActive ? 'text-white font-medium' : 'text-white/40'
+                        }`}
+                      >
+                        {label}
+                      </span>
+                    </div>
+                    {i < STEP_LABELS.length - 2 && (
+                      <div
+                        className={`w-8 h-px mb-4 transition-all duration-300 ${
+                          isCompleted ? 'bg-white/60' : 'bg-white/15'
+                        }`}
+                      />
+                    )}
+                  </div>
+                );
+              })}
+            </motion.div>
+          )}
+        </div>
+      </div>
     </div>
   );
 };

@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Calendar as CalendarIcon, MapPin, Clock, Music, RefreshCw } from 'lucide-react';
+import { Calendar as CalendarIcon, MapPin, Clock, Music, RefreshCw, Sparkles } from 'lucide-react';
 import type { DateDetails } from '@/data/types';
 
 interface FinalScreenProps {
@@ -143,12 +143,37 @@ END:VCALENDAR`;
               Add to Calendar 📅
             </Button>
 
+            {/* Couple Photo Stamp */}
+            {data.coupleImage && (
+              <motion.div
+                initial={{ opacity: 0, rotate: -5, scale: 0.8 }}
+                animate={{ opacity: 1, rotate: 3, scale: 1 }}
+                transition={{ duration: 0.6, delay: 0.3 }}
+                className="flex justify-center mt-6"
+              >
+                <img
+                  src={data.coupleImage}
+                  alt="Our photo"
+                  className="w-28 h-28 object-cover rounded-sm border-4 border-white shadow-md rotate-3"
+                />
+              </motion.div>
+            )}
+
           </CardContent>
         </Card>
         
-        <div className="mt-8 text-center">
+        <div className="mt-8 text-center flex flex-col sm:flex-row items-center justify-center gap-3">
              <Button variant="ghost" className="text-text-light hover:text-deep-rose text-sm" onClick={() => window.location.reload()}>
                 <RefreshCw className="w-4 h-4 mr-2" /> Start Over
+             </Button>
+             <Button 
+               variant="outline" 
+               className="border-deep-rose/40 text-deep-rose hover:bg-rose/20 text-sm"
+               onClick={() => {
+                 window.location.href = window.location.origin + window.location.pathname;
+               }}
+             >
+                <Sparkles className="w-4 h-4 mr-2" /> ✨ Create your own
              </Button>
         </div>
       </motion.div>

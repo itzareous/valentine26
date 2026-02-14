@@ -6,6 +6,8 @@ export interface Restaurant {
 
 export interface DateDetails {
   partnerName: string;
+  creatorEmail: string;
+  coupleImage?: string; // base64 data URL
   restaurants: Restaurant[];
   chosenRestaurant: number; // index into restaurants array
   dateTime: { date: string; time: string };
