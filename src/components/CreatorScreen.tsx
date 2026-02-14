@@ -8,7 +8,7 @@ import { Plus, Trash2, Heart, Sparkles } from 'lucide-react';
 import type { DateDetails, Restaurant } from '@/data/types';
 
 interface CreatorScreenProps {
-  onGenerate: (data: DateDetails) => void;
+  onGenerate: (data: DateDetails) => void | Promise<void>;
 }
 
 const EMOJI_OPTIONS = ['🍝', '🥐', '🍱', '🍣', '🥩', '🍕', '🌮', '🍜', '🥗', '🍷', '🍰', '🦞'];
